@@ -1,0 +1,91 @@
+<!doctype html>
+<!-- The anonymous course feedback (Saeed, 30 Nov 2026), on the course's contest service (worker.js, POST /feedback).
+     Published as saeedsalehi.com/tmmv64/feedback.html (copied to build/website/tmmv64/ for Saeed to push).
+     Sent: the form's name and the answers. The service stores them with the day only: no name, no ID, no IP address,
+     no time of day. Until sent, this phone keeps a draft (lost on reload otherwise); after sending it keeps only that it has sent. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>TMMV64 feedback</title>
+<style>
+  body { margin: 0; font: 400 18px "Source Sans 3", "Segoe UI", Arial, sans-serif; color: #1d1d1f; background: #fff; }
+  #app { max-width: 600px; margin: 0 auto; padding: 14px 16px 34px; }
+  h1 { font-size: 24px; color: #1d5a85; margin: 4px 0 6px; }
+  .lead { color: #4f4c46; margin: 0 0 6px; line-height: 1.4; }
+  .anon { background: #eef6ee; border: 1.5px solid #009E73; border-radius: 10px; padding: 9px 12px; margin: 10px 0 16px; font-size: 16px; line-height: 1.4; }
+  .q { margin: 18px 0 6px; font-weight: 700; line-height: 1.3; }
+  .scale { display: flex; gap: 6px; }
+  .scale button { flex: 1 1 20%; font: inherit; font-size: 20px; padding: 10px 0; border: 2px solid #1d5a85; color: #1d5a85; background: #fff; border-radius: 10px; cursor: pointer; }
+  .scale button.on { background: #1d5a85; color: #fff; font-weight: 700; }
+  .ends { display: flex; justify-content: space-between; font-size: 14px; color: #6b6e73; margin-top: 3px; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 84px; font: inherit; font-size: 17px; padding: 8px 10px; border: 1.5px solid #b9b4a9; border-radius: 8px; resize: vertical; }
+  textarea:focus { outline: 2px solid #1d5a85; border-color: #1d5a85; }
+  #send { margin-top: 20px; width: 100%; font: inherit; font-size: 20px; font-weight: 700; padding: 13px; border: none; border-radius: 10px; background: #1d5a85; color: #fff; cursor: pointer; }
+  #send:disabled { background: #9a968c; cursor: default; }
+  .msg { min-height: 22px; margin-top: 10px; font-size: 16px; }
+  .ok { color: #009E73; } .err { color: #E0162B; }
+  .stored { margin-top: 22px; font-size: 13.5px; color: #6b6e73; line-height: 1.4; }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>Your feedback on TMMV64</h1>
+  <p class="lead">Your voice will be heard. This course is new, built from scratch this autumn, and what you write here shapes it: the rest of the course for you, and a better course for the students who come after you.</p>
+  <div class="anon"><b>Anonymous.</b> No name, no LiU ID, no login. Only the teacher reads the answers. Honest criticism is more than welcome.</div>
+  <div id="qs"></div>
+  <button id="send">Send</button>
+  <div class="msg" id="msg"></div>
+</div>
+<script>
+(function () {
+  const SERVICE = "https://tmmv64-contest.salehi144.workers.dev", FORM = "TMMV64 feedback 1", $ = (id) => document.getElementById(id);
+  const SCALES = [
+    ["content", "The amount and depth of the lecture content", "Too light", "Too heavy"],
+    ["quality", "The quality of the lecture content", "Poor", "Excellent"],
+    ["pace", "The pace of the lectures", "Too slow", "Too fast"],
+    ["interactive", "The interactive parts (live animations, phone activities, contests) help me learn", "Not at all", "Very much"],
+    ["workload", "The homework workload", "Too little", "Too much"],
+    ["project", "The project so far (topics, information, support)", "Poor", "Excellent"],
+    ["learning", "Overall, how much am I learning in this course?", "Very little", "Very much"]];
+  const TEXTS = [
+    ["keep", "Keep: what works well and should stay?"],
+    ["stop", "Stop: what does not work, or should go?"],
+    ["start", "Start: what is missing?"],
+    ["project_text", "The project: what would help you?"],
+    ["orals", "The oral checks of the homework: what would make them better?"],
+    ["other", "Anything else"]];
+  const DRAFT = "tmmv64-feedback-1-draft"; let ans = {};
+  try { ans = JSON.parse(localStorage.getItem(DRAFT) || "{}") || {}; } catch (e) { ans = {}; }
+  const keep = () => { try { localStorage.setItem(DRAFT, JSON.stringify(ans)); } catch (e) {} };
+  for (const [k, q, lo, hi] of SCALES) {
+    const box = document.createElement("div");
+    box.innerHTML = `<div class="q">${q}</div><div class="scale"></div><div class="ends"><span>${lo}</span><span>${hi}</span></div>`;
+    const row = box.querySelector(".scale");
+    for (let v = 1; v <= 5; v++) { const b = document.createElement("button"); b.textContent = v;
+      b.onclick = () => { ans[k] = ans[k] === v ? null : v; row.querySelectorAll("button").forEach((x, i) => x.classList.toggle("on", ans[k] === i + 1)); keep(); };
+      b.classList.toggle("on", ans[k] === v);
+      row.appendChild(b); }
+    $("qs").appendChild(box);
+  }
+  for (const [k, q] of TEXTS) {
+    const box = document.createElement("div"); box.innerHTML = `<div class="q">${q}</div><textarea maxlength="20000"></textarea>`;
+    const ta = box.querySelector("textarea"); ta.value = ans[k] || ""; ta.oninput = () => { ans[k] = ta.value; keep(); }; $("qs").appendChild(box);
+  }
+  let sent = false; try { sent = localStorage.getItem("tmmv64-feedback-1") === "sent"; } catch (e) {}
+  if (sent) { $("send").textContent = "Sent, thank you"; $("send").disabled = true; }
+  $("send").onclick = async () => {
+    const msg = $("msg"); msg.className = "msg"; msg.textContent = "Sending…"; $("send").disabled = true;
+    try {
+      const r = await fetch(SERVICE + "/feedback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ form: FORM, answers: ans }) });
+      const j = await r.json();
+      if (!j.ok || !j.saved) throw new Error(j.error || "Not sent");
+      msg.className = "msg ok"; msg.textContent = "Sent. Thank you!"; $("send").textContent = "Sent, thank you";
+      try { localStorage.setItem("tmmv64-feedback-1", "sent"); localStorage.removeItem(DRAFT); } catch (e) {}
+    } catch (e) { msg.className = "msg err"; msg.textContent = e.message + ". Please try again."; $("send").disabled = false; }
+  };
+})();
+</script>
+</body>
+</html>
