@@ -491,7 +491,7 @@ KIT.style({ frame: "#4f4c46", frameW: 2.4, tick: "#3a3a3c", ts: 19, ls: 22 });
     inp.addEventListener("input", () => { show(); on(+inp.value); }); show(); return inp;
   }
   const sup = (p) => String(p).replace("-", "⁻").replace(/\d/g, (d) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[d]);
-  let goBtn, termBtns = {}, physBtns = [];
+  let goBtn, termBtns = {}, physBtns = [], showData = () => {};
   if (MODE === "gauges") {
     row(`<span class="muted">Train on</span>`, 30); const r = row("", 50);
     physBtns = [["The data only", false], ["The data and the equation", true]].map(([lab, ph]) => {
@@ -513,10 +513,11 @@ KIT.style({ frame: "#4f4c46", frameW: 2.4, tick: "#3a3a3c", ts: 19, ls: 22 });
       b.onclick = () => { S.terms[k] = !S.terms[k]; past = []; stop(); init(); mark(); draw(); }; termBtns[k] = b; });
     y += 4;
     slider("nc", "Points", 2, 60, 1, S.NC, (v) => String(v), (v) => { S.NC = v; stop(); init(); draw(); });
-    slider("lam", `Weight ${mi("λ")}<sub style="font-family:KaTeX_Math;font-style:italic">b</sub> of the conditions`, -4, 3, 1, 0, (v) => (v === 0 ? "1" : "10" + sup(v)), (v) => { S.lamExp = v; draw(); });
-    slider("nd", "Measurements", 1, 12, 1, S.nd, (v) => String(v), (v) => { S.nd = v; stop(); init(); draw(); });
-    slider("mm", "Noise", 0, 5, 0.5, S.mm, (v) => v + " mm", (v) => { S.mm = v; stop(); init(); draw(); });
-    KIT.el("div", 96, 492, `<span class="muted">Drag a measurement along the strip</span>`, { width: "400px" });
+    /* review 18: no weight here (the weights come later in the lecture); the measurements' sliders only with the measurements on */
+    const ndI = slider("nd", "Measurements", 1, 12, 1, S.nd, (v) => String(v), (v) => { S.nd = v; stop(); init(); draw(); });
+    const mmI = slider("mm", "Noise", 0, 5, 0.5, S.mm, (v) => v + " mm", (v) => { S.mm = v; stop(); init(); draw(); });
+    const dragTip = KIT.el("div", 96, 492, `<span class="muted">Drag a measurement along the strip</span>`, { width: "400px" });
+    showData = () => { const on = S.terms.data; [ndI.closest("div"), mmI.closest("div"), dragTip].forEach((e) => { e.style.visibility = on ? "visible" : "hidden"; }); };
   }
   if (MODE === "ei") {
     slider("ng", "Measurements", 2, 20, 1, S.ng, (v) => String(v), (v) => { S.ng = v; stop(); init(); draw(); });
@@ -548,6 +549,7 @@ KIT.style({ frame: "#4f4c46", frameW: 2.4, tick: "#3a3a3c", ts: 19, ls: 22 });
   function mark() {
     physBtns.forEach(([b, ph]) => b.classList.toggle("on", S.physics === ph));
     for (const k in termBtns) termBtns[k].classList.toggle("off", !S.terms[k]);
+    showData();
   }
   function stop() { running = false; goBtn.textContent = "Train"; }
   function finish() {
