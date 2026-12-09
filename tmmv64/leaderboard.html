@@ -40,6 +40,7 @@
   <div id="pod"></div>
   <table id="t"></table>
   <div id="rest"></div>
+  <svg id="map" viewBox="0 0 1100 560" style="display:none; width:100%; height:calc(100vh - 60px)"></svg>
 </div>
 <script>
 (function () {
@@ -48,25 +49,44 @@
   const SERVICE = "https://tmmv64-contest.salehi144.workers.dev";
   const Q = new URLSearchParams(location.search), contest = Q.get("contest") || "L5 classifier contest";
   if (Q.has("embed")) document.body.classList.add("embed");
-  const TITLE = { "L5 classifier contest": "The classifier contest", "L6 network builder": "The network builder contest", "L7 training challenge": "The training challenge" };
+  const UNIT = contest.startsWith("L10") ? " pts" : " %";            /* lecture 10 scores points, not a percentage */
+  const TITLE = { "L5 classifier contest": "The classifier contest", "L6 network builder": "The network builder contest", "L7 training challenge": "The training challenge", "L10 pipe wave": "The pipe wave contest" };
+  const meth = (m) => String(m ?? "").split(" |")[0];          /* lecture 10: the measurement places follow " |", for the map */
   document.getElementById("title").textContent = TITLE[contest] || contest;
   let seen = new Set();
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  /* ?map=1 (lecture 10): every student's measurements on one x-t map, colored by the student's score; the top three larger */
+  function drawMap(rows) {
+    const M = document.getElementById("map"); M.style.display = ""; ["pod", "rest", "t"].forEach((i) => document.getElementById(i).style.display = "none");
+    const L = 90, T = 10, W = 980, H = 470, X = (i) => L + i / 35 * W, Y = (j) => T + H - j / 35 * H;
+    const col = (s) => { const f = Math.max(0, Math.min(1, (s - 30) / 60)), lo = [224, 22, 43], hi = [29, 90, 133];   /* the course red low, blue high */
+      return `rgb(${lo.map((c, i) => Math.round(c + f * (hi[i] - c))).join(",")})`; };
+    let g = `<rect x="${L}" y="${T}" width="${W}" height="${H}" fill="#fff" stroke="#8d8a82"/>`;
+    for (const [v, s] of [[0, "0"], [17.5, "π"], [35, "2π"]]) g += `<text x="${X(v)}" y="${T + H + 30}" font-size="24" text-anchor="middle" fill="#6b6e73">${s}</text>`;
+    for (const [v, s] of [[0, "0"], [17.5, "0.5"], [35, "1"]]) g += `<text x="${L - 12}" y="${Y(v) + 8}" font-size="24" text-anchor="end" fill="#6b6e73">${s}</text>`;
+    g += `<text x="${L + W / 2}" y="${T + H + 66}" font-size="26" text-anchor="middle" fill="#1d1d1f">Position along the pipe, <tspan font-style="italic">x</tspan></text>`;
+    g += `<text transform="translate(${L - 62},${T + H / 2}) rotate(-90)" font-size="26" text-anchor="middle" fill="#1d1d1f">Time, <tspan font-style="italic">t</tspan></text>`;
+    rows.slice().reverse().forEach((x, k) => { const i = rows.length - 1 - k, code = String(x.method || "").split(" |")[1] || "", r = i < 3 ? 11 : 6.5;
+      for (let c = 0; c + 1 < code.length; c += 2) { const a = parseInt(code[c], 36), b = parseInt(code[c + 1], 36); if (isNaN(a) || isNaN(b)) continue;
+        g += `<circle cx="${X(a)}" cy="${Y(b)}" r="${r}" fill="${col(x.score)}" fill-opacity="${i < 3 ? 1 : 0.75}" stroke="${i < 3 ? "#9c6a12" : "#fff"}" stroke-width="${i < 3 ? 3 : 1}"/>`; } });
+    M.innerHTML = g;
+  }
   async function load() {
     try {
       const r = await fetch(`${SERVICE}/board?contest=${encodeURIComponent(contest)}`, { cache: "no-store" });
       const d = await r.json();
-      document.getElementById("sub").textContent = d.n ? `${d.n} ${d.n === 1 ? "student" : "students"} · ${contest.startsWith("L7") ? "final score on the hidden points" : "best result each · test points"}` : "No results yet. Scan, press Start, submit your best";
+      document.getElementById("sub").textContent = d.n ? `${d.n} ${d.n === 1 ? "student" : "students"} · ${contest.startsWith("L7") ? "final score on the hidden points" : contest.startsWith("L10") ? "one final answer each · points" : "best result each · test points"}` : "No results yet. Scan, press Start, submit your best";
       const now = new Set();
       document.getElementById("t").innerHTML = d.rows.length ? d.rows.map((x, i) => {
         const key = x.who + "|" + x.score; now.add(key);
-        return `<tr class="${i < 3 ? "top" : ""} ${seen.size && !seen.has(key) ? "new" : ""}"><td class="r">${i + 1}</td><td class="w">${esc(x.who)}</td><td class="s">${x.score} %</td><td class="m">${esc(x.method)}</td></tr>`;
+        return `<tr class="${i < 3 ? "top" : ""} ${seen.size && !seen.has(key) ? "new" : ""}"><td class="r">${i + 1}</td><td class="w">${esc(x.who)}</td><td class="s">${x.score}${UNIT}</td><td class="m">${esc(meth(x.method))}</td></tr>`;
       }).join("") : "";
       if (Q.has("embed")) {
         const pl = ["1st", "2nd", "3rd"];
-        document.getElementById("pod").innerHTML = d.rows.slice(0, 3).map((x, i) => `<div class="card"><div class="k">${pl[i]}</div><div class="w">${esc(x.who)}</div><div class="s">${x.score} %</div><div class="m">${esc(x.method)}</div></div>`).join("");
-        document.getElementById("rest").innerHTML = d.rows.slice(3, 30).map((x, i) => { const key = x.who + "|" + x.score; return `<div class="${seen.size && !seen.has(key) ? "new" : ""}"><span class="r">${i + 4}</span><span class="w">${esc(x.who)}</span><span class="s">${x.score} %</span></div>`; }).join("");
+        document.getElementById("pod").innerHTML = d.rows.slice(0, 3).map((x, i) => `<div class="card"><div class="k">${pl[i]}</div><div class="w">${esc(x.who)}</div><div class="s">${x.score}${UNIT}</div><div class="m">${esc(meth(x.method))}</div></div>`).join("");
+        document.getElementById("rest").innerHTML = d.rows.slice(3, 30).map((x, i) => { const key = x.who + "|" + x.score; return `<div class="${seen.size && !seen.has(key) ? "new" : ""}"><span class="r">${i + 4}</span><span class="w">${esc(x.who)}</span><span class="s">${x.score}${UNIT}</span></div>`; }).join("");
       }
+      if (Q.has("map")) drawMap(d.rows);
       seen = now;
     } catch (e) { document.getElementById("sub").textContent = "No connection to the contest service. Retrying …"; }
   }
