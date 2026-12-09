@@ -569,6 +569,7 @@ KIT.style({ frame: "#4f4c46", frameW: 2.4, tick: "#3a3a3c", ts: 19, ls: 22 });
   finBtn.onclick = finalAnswer; fr.appendChild(finBtn);
   const tb = document.createElement("button"); tb.textContent = "Show the answer"; tb.style.marginLeft = "10px"; tb.style.display = "none"; tb.onclick = () => { showTruth = !showTruth; tb.classList.toggle("on", showTruth); draw(); }; fr.appendChild(tb);
   const out = row("", PH ? 44 : 36), out2 = row("", PH ? 48 : 40);
+  if (PH) for (const e of [out, out2]) { e.style.whiteSpace = "nowrap"; e.style.fontSize = "0.9em"; }   /* one line each on phones */
   /* review 18: how the score is counted, in a box at the bottom */
   let finalDone = false, finalText = "";
   function readout() {
@@ -620,10 +621,12 @@ KIT.style({ frame: "#4f4c46", frameW: 2.4, tick: "#3a3a3c", ts: 19, ls: 22 });
   window.addEventListener("message", (e) => { if (e.data === "slide:stop") stop(); });
   const FRAMED = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
   if (window.Contest && !FRAMED) {
-    Contest.init({ name: "L10 pipe wave", seconds: 420, unit: " points", veil: true, hint: "Your final answer's score shows here and goes to the board", sent: "On the board. That was your one final answer",
+    Contest.init({ name: "L10 pipe wave", seconds: 420, unit: " points", veil: true, hint: PH ? "Your final answer goes to the board" : "Your final answer's score shows here and goes to the board", sent: "On the board. That was your one final answer",
       onStart: () => { PTS = []; stop(); seedNo = hash(localStorage.getItem("tmmv64-liuid") || "x") % 1000; init(); draw(); } });
     /* the page fits into the space above the contest bar, whatever height the bar gets on a phone */
     const ct = document.getElementById("ct");
+    if (PH) document.head.appendChild(Object.assign(document.createElement("style"), { textContent:   /* a slimmer contest box on phones: more room for the page */
+      "#ct { left: 8px; right: 8px; bottom: 8px; width: auto; padding: 4px 10px; font-size: 15px; } #ct .ct-row { margin: 2px 0; } #ct .ct-msg:empty { display: none; } #ct input, #ct button { font-size: 15px; padding: 2px 10px; }" }));
     if (ct) { const room = () => { const r = ct.getBoundingClientRect(), fixed = getComputedStyle(ct).position === "fixed" && r.bottom > innerHeight - 40;
         KIT.reserveBottom(fixed && innerWidth < 900 ? innerHeight - r.top + 8 : 0); };
       if (window.ResizeObserver) new ResizeObserver(room).observe(ct); addEventListener("resize", room); room(); }
