@@ -427,9 +427,9 @@ KIT.style({ frame: "#4f4c46", frameW: 2.4, tick: "#3a3a3c", ts: 19, ls: 22 });
   if (PH) document.documentElement.classList.add("phone");
   /* phones held sideways: room at the bottom for the contest bar, a slim strip there (contest.js) */
   const LS = !PH && (() => { try { return window.self === window.top; } catch (e) { return false; } })() && innerHeight < 520;
-  const AW = PH ? 600 : 1200, AH = PH ? 1440 : LS ? 680 : 600;
+  const AW = PH ? 480 : 1200, AH = PH ? 1130 : LS ? 680 : 600;     /* review 18: the phone layout narrower and shorter, shown larger */
   KIT.app(AW, AH);
-  const g = KIT.canvas(0, 0, AW, PH ? 490 : 600);
+  const g = KIT.canvas(0, 0, AW, PH ? 360 : 600);
   const BETA = 20, TW = 2 * Math.PI, H = 20, NSTEPS = 3000, BATCH = 192, PEN = 1, MAXP = 40;
   const truth = (x, t) => Math.sin(x - BETA * t);
   const hash = (s) => { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; };
@@ -507,7 +507,7 @@ KIT.style({ frame: "#4f4c46", frameW: 2.4, tick: "#3a3a3c", ts: 19, ls: 22 });
   }
 
   /* ---- drawing: the x-t map of the network (or the truth), the measurements, the start ---- */
-  const MAP = PH ? [88, 44, 492, 360] : [96, 40, 600, 410], NX = 150, NT = 95;
+  const MAP = PH ? [76, 36, 390, 256] : [96, 40, 600, 410], NX = 150, NT = 95;
   const off = document.createElement("canvas"); off.width = NX; off.height = NT; const og = off.getContext("2d"), od = og.createImageData(NX, NT);
   function color(v) {                                            /* the course's diverging colors: blue -1, white 0, red +1 */
     const s = Math.max(-1, Math.min(1, v)), a = Math.abs(s), lo = [255, 255, 255], hi = s > 0 ? [178, 24, 43] : [33, 102, 172];
@@ -535,25 +535,30 @@ KIT.style({ frame: "#4f4c46", frameW: 2.4, tick: "#3a3a3c", ts: 19, ls: 22 });
   }
 
   /* ---- controls ---- */
-  const X0C = PH ? 40 : 740; let y = PH ? 500 : 34; const row = (html, dy) => { const e = KIT.el("div", X0C, y, html, { width: PH ? "530px" : "450px" }); y += dy || 44; return e; };
+  const X0C = PH ? 16 : 740; let y = PH ? 366 : 34; const row = (html, dy) => { const e = KIT.el("div", X0C, y, html, { width: PH ? "452px" : "450px" }); y += dy || 44; return e; };
   const sup = (p) => String(p).replace("-", "⁻").replace(/\d/g, (d) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[d]);
   const COL = ["#0072B2", "#00785a", "#9c6a12"];                /* lambda 1, 2, 3: the equation, the start and ends (green line), the measurements (gold dots) */
   const lam = (k) => `<b style="color:${COL[k]}">λ<sub>${k + 1}</sub></b>`, Lt = (k, sub) => `<span style="color:${COL[k]}"><i class="m">ℒ</i><sub style="font-family:KaTeX_Main;font-style:normal">${sub}</sub></span>`;
   const m = (v) => `<i class="m">${v}</i>`;
-  row(`<span class="muted">The equation</span> &nbsp; <span class="num">${m("u")}<sub>${m("t")}</sub> + 20 ${m("u")}<sub>${m("x")}</sub> = 0</span>`, PH ? 40 : 32);
+  row(`<span class="muted">The equation</span> &nbsp; <span class="num">${m("u")}<sub>${m("t")}</sub> + 20 ${m("u")}<sub>${m("x")}</sub> = 0</span>`, PH ? 34 : 32);
   const ends = `<span class="num">${m("u")}(0, ${m("t")}) = ${m("u")}(2π, ${m("t")})</span>`;
   row(`<span class="muted">The start</span> &nbsp; <span class="num">${m("u")}(${m("x")}, 0) = sin ${m("x")}</span>` + (PH ? "" : ` &nbsp; <span class="muted">the ends</span> &nbsp; ${ends}`), PH ? 40 : 32);
-  if (PH) row(`<span class="muted">The ends, a loop</span> &nbsp; ${ends}`, 40);
+  if (PH) row(`<span class="muted">The ends, a loop</span> &nbsp; ${ends}`, 34);
   row(`<span class="muted">The loss</span> &nbsp; <span class="num"><i class="m">ℒ</i> = ${lam(0)} ${Lt(0, "f")} + ${lam(1)} ${Lt(1, "b")} + ${lam(2)} ${Lt(2, "d")}</span>`, PH ? 44 : 38);
-  const tip = row(`<span class="muted">Tap the map to measure the temperature there</span>`, PH ? 44 : 36);
+  const tip = row(`<span class="muted">Tap the map to measure the temperature there</span>`, PH ? 38 : 36);
   tip.style.lineHeight = "1.15";
+  const SCORE = `<div style="border:2px solid #9c6a12;background:#fbf3dc;border-radius:8px;padding:6px 14px;line-height:1.3;text-align:center">` +
+    `<b style="color:#7a520c">Score</b> <span class="num">= 100 − error in % − number of measurements</span><br>` +
+    `<span class="muted">Example: error 5 %, 6 measurements: 100 − 5 − 6 = 89</span></div>`;
+  if (PH) { y += 4; row(`<div style="border:2px solid #9c6a12;background:#fbf3dc;border-radius:8px;padding:5px 10px;line-height:1.3;text-align:center;font-size:18px">` +
+    `<b style="color:#7a520c">Score</b> <span class="num">= 100 − error in % − measurements</span><br><span class="muted">Error 5 %, 6 measurements: 100 − 5 − 6 = 89</span></div>`, 84); } else KIT.el("div", MAP[0], 528, SCORE, { width: MAP[2] + "px" });
   function slider(key, k, label) {
-    const e = row(`<label><span style="width:${PH ? 230 : 190}px;flex:none">${label}</span> <input type="range" min="-2" max="2" step="1" value="0"> <span class="v" style="min-width:${PH ? 120 : 96}px">${lam(k)} = <span class="vv"></span></span></label>`, PH ? 50 : 40);
+    const e = row(`<label><span style="width:${PH ? 200 : 190}px;flex:none">${label}</span> <input type="range" min="-2" max="2" step="1" value="0"> <span class="v" style="min-width:${PH ? 120 : 96}px">${lam(k)} = <span class="vv"></span></span></label>`, PH ? 50 : 40);
     const inp = e.querySelector("input"), txt = e.querySelector(".vv"); inp.style.accentColor = COL[k];
     const show = () => { const v = +inp.value; txt.textContent = v ? "10" + sup(v) : "1"; };
     inp.addEventListener("input", () => { S[key] = +inp.value; show(); stop(); init(); draw(); }); show(); return inp;
   }
-  slider("wf", 0, "The equation"); slider("w0", 1, "The start and the ends"); slider("wd", 2, "The measurements"); if (PH) y += 8;
+  slider("wf", 0, "The equation"); slider("w0", 1, PH ? "Start and ends" : "The start and the ends"); slider("wd", 2, "The measurements"); if (PH) y += 8;
   y += 6; const br = row("", 52);
   const goBtn = document.createElement("button"); goBtn.className = "go"; goBtn.textContent = "Train"; goBtn.onclick = toggle; br.appendChild(goBtn);
   const nb = document.createElement("button"); nb.textContent = "New start"; nb.style.marginLeft = "10px"; nb.onclick = () => { stop(); seedNo++; init(); draw(); }; br.appendChild(nb);
@@ -563,10 +568,6 @@ KIT.style({ frame: "#4f4c46", frameW: 2.4, tick: "#3a3a3c", ts: 19, ls: 22 });
   const tb = document.createElement("button"); tb.textContent = "Show the answer"; tb.style.marginLeft = "10px"; tb.style.display = "none"; tb.onclick = () => { showTruth = !showTruth; tb.classList.toggle("on", showTruth); draw(); }; fr.appendChild(tb);
   const out = row("", PH ? 44 : 36), out2 = row("", PH ? 48 : 40);
   /* review 18: how the score is counted, in a box at the bottom */
-  const SCORE = `<div style="border:2px solid #9c6a12;background:#fbf3dc;border-radius:8px;padding:6px 14px;line-height:1.3;text-align:center">` +
-    `<b style="color:#7a520c">Score</b> <span class="num">= 100 − error in % − number of measurements</span><br>` +
-    `<span class="muted">Example: error 5 %, 6 measurements: 100 − 5 − 6 = 89</span></div>`;
-  if (PH) row(SCORE, 80); else KIT.el("div", MAP[0], 528, SCORE, { width: MAP[2] + "px" });
   let finalDone = false, finalText = "";
   function readout() {
     const ex = (v) => Number.isFinite(v) ? v.toExponential(1).replace("e", "·10^").replace(/\^([-+]?\d+)/, (m, p) => sup(+p)) : "–";
