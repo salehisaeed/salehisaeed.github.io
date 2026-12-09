@@ -124,15 +124,17 @@ var KIT = (function () {
   const C = { INK: "#1d1d1f", MUTED: "#6b6e73", FRAME: "#9a968c", PUR: "#6a3d9a", GOLD: "#ffd23f", BLUE: "#0072B2",
               RED: "#E0162B", GREEN: "#009E73", DOT: "#8d8a82", NAVY: "#1d5a85" };
   const SS = 2;                                           /* canvas pixels per design pixel, sharp when scaled up */
-  let DW = 1200, DH = 520;
+  let DW = 1200, DH = 520, RESERVE = 0, refit = () => {};
+  /* room kept free at the bottom (a contest bar laid over the page): the page fits into the space above it */
+  function reserveBottom(px) { RESERVE = Math.max(0, px || 0); refit(); }
   /* phones: the page's wide box must not widen the layout viewport (it did: a phone saw a 1278 px page, drawn below
      the screen, a white page; the contest's phone layout never started). The body is fixed and clips. */
   if (document.body) { const b = document.body.style; b.position = "fixed"; b.left = b.top = "0"; b.width = b.height = "100%"; b.overflow = "hidden"; b.margin = "0"; }
   function app(w, h) {
     DW = w; DH = h; const a = document.getElementById("app");
     a.style.width = w + "px"; a.style.height = h + "px";
-    const fit = () => { const s = Math.min(innerWidth / DW, innerHeight / DH); a.style.transform = `translate(${(innerWidth - DW * s) / 2}px, ${Math.max(0, (innerHeight - DH * s) / 2)}px) scale(${s})`; };
-    addEventListener("resize", fit); fit();
+    const fit = () => { const H = innerHeight - RESERVE, s = Math.min(innerWidth / DW, H / DH); a.style.transform = `translate(${(innerWidth - DW * s) / 2}px, ${Math.max(0, (H - DH * s) / 2)}px) scale(${s})`; };
+    addEventListener("resize", fit); fit(); refit = fit;
     const framed = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
     /* keys go on to the slides, except while one types or chooses in a form field; a field with the focus tells the
        slides, which then leave the keyboard here (otherwise an open dropdown closes at once) */
@@ -407,7 +409,7 @@ var KIT = (function () {
         let lo = 0, hi = nE; while (lo < hi) { const mid = (lo + hi) >> 1; if (v > E[mid]) lo = mid + 1; else hi = mid; }
         const col = CO[lo]; d[q] = col[0]; d[q + 1] = col[1]; d[q + 2] = col[2]; d[q + 3] = 255; } }
   }
-  return { C, app, canvas, el, button, mtext, axes, style, clip, star, ball, dot, square, cmap, contours, rng, MLP, Net, surface, surfaceColors, visible, field };
+  return { C, app, canvas, el, button, mtext, axes, style, clip, star, ball, dot, square, cmap, contours, rng, MLP, Net, surface, surfaceColors, visible, field, reserveBottom };
 })();
 
 KIT.style({ frame: "#4f4c46", frameW: 2.4, tick: "#3a3a3c", ts: 19, ls: 22 });
@@ -620,6 +622,11 @@ KIT.style({ frame: "#4f4c46", frameW: 2.4, tick: "#3a3a3c", ts: 19, ls: 22 });
   if (window.Contest && !FRAMED) {
     Contest.init({ name: "L10 pipe wave", seconds: 420, unit: " points", veil: true, hint: "Your final answer's score shows here and goes to the board", sent: "On the board. That was your one final answer",
       onStart: () => { PTS = []; stop(); seedNo = hash(localStorage.getItem("tmmv64-liuid") || "x") % 1000; init(); draw(); } });
+    /* the page fits into the space above the contest bar, whatever height the bar gets on a phone */
+    const ct = document.getElementById("ct");
+    if (ct) { const room = () => { const r = ct.getBoundingClientRect(), fixed = getComputedStyle(ct).position === "fixed" && r.bottom > innerHeight - 40;
+        KIT.reserveBottom(fixed && innerWidth < 900 ? innerHeight - r.top + 8 : 0); };
+      if (window.ResizeObserver) new ResizeObserver(room).observe(ct); addEventListener("resize", room); room(); }
     try { if (localStorage.getItem("tmmv64-l10-wave")) { finalDone = true; finalText = `<span class="muted">Your final answer is already on the board</span>`; } } catch (e) { /* private */ }
   }
   /* checks from the console or the build: train a setting to the end, return the error and the score */
