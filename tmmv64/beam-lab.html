@@ -338,11 +338,15 @@ KIT.style({ frame: "#4f4c46", frameW: 2.4, tick: "#3a3a3c", ts: 19, ls: 22 });
      of the exact tip (50 mm), so EI w'''' = q reads (EI / 2.5) w'''' / 8 = 1. */
   const { C } = KIT, MODE = (new URLSearchParams(location.search).get("mode") || "gauges");
   const INV = MODE === "ei";                                             /* EI trained */
-  KIT.app(1200, 520);
+  /* review 18: phones held upright (from the QR codes) get their own layout: the plot on top, the controls below */
+  const PH = MODE !== "gauges" && (() => { try { if (window.self !== window.top) return false; } catch (e) { return false; } return innerHeight > innerWidth && innerWidth < 760; })();
+  const DW = PH ? 480 : 1200, DH = PH ? (INV ? 880 : 870) : 520;
+  if (PH) document.head.insertAdjacentHTML("beforeend", "<style>button.term{width:448px}label{width:448px}</style>");
+  KIT.app(DW, DH);
   /* phones held upright (opened from the QR code): the lab is wide, so ask for the phone sideways */
   (function () {
     let top_ = true; try { top_ = window.self === window.top; } catch (e) { top_ = false; }
-    if (!top_) return;
+    if (!top_ || PH || MODE !== "gauges") return;
     const tip = document.createElement("div");
     tip.style.cssText = "position:fixed;inset:0;z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;" +
       "background:#f7f6f2;font:700 26px 'Source Sans 3',Arial,sans-serif;color:#1d5a85;text-align:center;padding:24px";
@@ -352,7 +356,7 @@ KIT.style({ frame: "#4f4c46", frameW: 2.4, tick: "#3a3a3c", ts: 19, ls: 22 });
     const check = () => { tip.style.display = innerHeight > innerWidth && innerWidth < 760 ? "flex" : "none"; };
     addEventListener("resize", check); check();
   })();
-  const g = KIT.canvas(0, 0, 1200, 520);
+  const g = KIT.canvas(0, 0, DW, DH);
   const RED = C.RED, BLUE = C.BLUE, GREEN = C.GREEN, PUR = C.PUR, GREY = "#b9b5ab";
   const TIP = 50, EI_TRUE = 2.5;
   const exact = (x) => x * x * (6 - 4 * x + x * x) / 3;                  /* in tip units */
@@ -433,7 +437,7 @@ KIT.style({ frame: "#4f4c46", frameW: 2.4, tick: "#3a3a3c", ts: 19, ls: 22 });
   }
 
   /* ---- drawing ---- */
-  const BOX = MODE === "loss" ? [96, 22, 680, 400] : INV ? [96, 22, 560, 400] : [96, 22, 680, 400];
+  const BOX = PH ? [90, 20, 370, 300] : MODE === "loss" ? [96, 22, 680, 400] : INV ? [96, 22, 560, 400] : [96, 22, 680, 400];
   const RES = [96, 300, 640, 96];
   const curve = (X, Y, fn, color, lw, dash) => { g.strokeStyle = color; g.lineWidth = lw; g.setLineDash(dash || []); g.beginPath();
     for (let i = 0; i <= 200; i++) { const x = i / 200, y = fn(x); i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)); } g.stroke(); g.setLineDash([]); };
@@ -467,7 +471,7 @@ KIT.style({ frame: "#4f4c46", frameW: 2.4, tick: "#3a3a3c", ts: 19, ls: 22 });
     KIT.clip(g, RES, () => { g.fillStyle = RED; xc.forEach((x, i) => { const y0 = Y(0), y1 = Y(r[i]); g.fillRect(X(x) - w / 2, Math.min(y0, y1), w, Math.abs(y1 - y0)); }); });
   }
   function eiPlot() {
-    const B2 = [760, 22, 400, 196]; g.fillStyle = "#fff"; g.fillRect(...B2);
+    const B2 = PH ? [90, 410, 350, 170] : [760, 22, 400, 196]; g.fillStyle = "#fff"; g.fillRect(...B2);
     const N = NSTEPS(), [X, Y] = KIT.axes(g, B2, [0, N], [0, 4], { xt: [0, N / 2, N].map((v) => v), yt: [0, 1, 2, 3, 4], grid: true,
       xlabel: [["Training step", 0]], ylabel: [["EI", 1], [" (N m²)", 0]], ylpad: 42 });
     const truth = 2.5;
@@ -482,9 +486,9 @@ KIT.style({ frame: "#4f4c46", frameW: 2.4, tick: "#3a3a3c", ts: 19, ls: 22 });
   }
 
   /* ---- controls ---- */
-  const X0 = INV ? 760 : MODE === "gauges" ? 800 : 812;
-  let y = INV ? 284 : 24; const rows = {};
-  const row = (html, dy) => { const e = KIT.el("div", X0, y, html, { width: MODE === "gauges" ? "440px" : "380px" }); y += dy || 44; return e; };
+  const X0 = PH ? 16 : INV ? 760 : MODE === "gauges" ? 800 : 812;
+  let y = PH ? (INV ? 650 : 420) : INV ? 284 : 24; const rows = {};
+  const row = (html, dy) => { const e = KIT.el("div", X0, y, html, { width: PH ? "448px" : MODE === "gauges" ? "440px" : "380px" }); y += dy || 44; return e; };
   function slider(id, label, min, max, stepv, val, fmt, on) {
     const e = row(`<label>${label} <input type="range" id="${id}" min="${min}" max="${max}" step="${stepv}" value="${val}"> <span class="v" id="${id}t"></span></label>`);
     const inp = e.querySelector("input"), txt = e.querySelector(".v"); const show = () => { txt.textContent = fmt(+inp.value); };
@@ -516,7 +520,7 @@ KIT.style({ frame: "#4f4c46", frameW: 2.4, tick: "#3a3a3c", ts: 19, ls: 22 });
     /* review 18: no weight here (the weights come later in the lecture); the measurements' sliders only with the measurements on */
     const ndI = slider("nd", "Measurements", 1, 12, 1, S.nd, (v) => String(v), (v) => { S.nd = v; stop(); init(); draw(); });
     const mmI = slider("mm", "Noise", 0, 5, 0.5, S.mm, (v) => v + " mm", (v) => { S.mm = v; stop(); init(); draw(); });
-    const dragTip = KIT.el("div", 96, 492, `<span class="muted">Drag a measurement along the strip</span>`, { width: "400px" });
+    const dragTip = KIT.el("div", PH ? 76 : 96, PH ? 376 : 492, `<span class="muted">Drag a measurement along the strip</span>`, { width: "400px" });
     showData = () => { const on = S.terms.data; [ndI.closest("div"), mmI.closest("div"), dragTip].forEach((e) => { e.style.visibility = on ? "visible" : "hidden"; }); };
   }
   if (MODE === "ei") {
@@ -571,7 +575,7 @@ KIT.style({ frame: "#4f4c46", frameW: 2.4, tick: "#3a3a3c", ts: 19, ls: 22 });
   /* dragging a gauge along the strip (gauges and loss modes) */
   const app = document.getElementById("app");
   let drag = -1;
-  const at = (e) => { const r = app.getBoundingClientRect(), s = r.width / 1200; return [(e.clientX - r.left) / s, (e.clientY - r.top) / s]; };
+  const at = (e) => { const r = app.getBoundingClientRect(), s = r.width / DW; return [(e.clientX - r.left) / s, (e.clientY - r.top) / s]; };
   app.addEventListener("pointerdown", (e) => { if (MODE !== "gauges" && !(MODE === "loss" && S.terms.data)) return; const p = at(e), [bx, by, bw, bh] = BOX;
     const yr = MODE === "loss" ? [-30, 90] : [-8, 100], Y = (v) => by + bh - (v - yr[0]) / (yr[1] - yr[0]) * bh;
     XG.forEach((x, i) => { if (Math.hypot(p[0] - (bx + x * bw), p[1] - Y(TIP * WG[i])) < 22) drag = i; });
