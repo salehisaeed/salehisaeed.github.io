@@ -125,6 +125,9 @@ var KIT = (function () {
               RED: "#E0162B", GREEN: "#009E73", DOT: "#8d8a82", NAVY: "#1d5a85" };
   const SS = 2;                                           /* canvas pixels per design pixel, sharp when scaled up */
   let DW = 1200, DH = 520;
+  /* phones: the page's wide box must not widen the layout viewport (it did: a phone saw a 1278 px page, drawn below
+     the screen, a white page; the contest's phone layout never started). The body is fixed and clips. */
+  if (document.body) { const b = document.body.style; b.position = "fixed"; b.left = b.top = "0"; b.width = b.height = "100%"; b.overflow = "hidden"; b.margin = "0"; }
   function app(w, h) {
     DW = w; DH = h; const a = document.getElementById("app");
     a.style.width = w + "px"; a.style.height = h + "px";

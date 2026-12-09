@@ -37,6 +37,9 @@ var KIT = (function () {
               RED: "#E0162B", GREEN: "#009E73", DOT: "#8d8a82", NAVY: "#1d5a85" };
   const SS = 2;                                           /* canvas pixels per design pixel, sharp when scaled up */
   let DW = 1200, DH = 520;
+  /* phones: the page's wide box must not widen the layout viewport (it did: a phone saw a 1278 px page, drawn below
+     the screen, a white page; the contest's phone layout never started). The body is fixed and clips. */
+  if (document.body) { const b = document.body.style; b.position = "fixed"; b.left = b.top = "0"; b.width = b.height = "100%"; b.overflow = "hidden"; b.margin = "0"; }
   function app(w, h) {
     DW = w; DH = h; const a = document.getElementById("app");
     a.style.width = w + "px"; a.style.height = h + "px";
@@ -362,7 +365,7 @@ KIT.style({ frame: "#4f4c46", frameW: 2.4, tick: "#3a3a3c", ts: 19, ls: 22 });
 
   /* ---- state ---- */
   const S = { H: 20, NC: 30, lamExp: 0, physics: MODE !== "gauges", terms: { f: true, clamp: MODE !== "loss", free: MODE !== "loss", data: MODE !== "loss" },
-              noise: 0.03, ng: 10, showTruth: MODE !== "gauges" };
+              noise: 0.03, ng: 10, showTruth: MODE !== "gauges", nd: 5, mm: 1 };
   /* gauges mode (plan v5): the real strip, whose clamp gives a little (0.01 rad, tip 60 mm), measured by the opening's twelve gauges
      with 1.5 mm noise (checks/opening_v5.py, the same draws); the textbook equation trusted in the strip, at the free end and for w(0)
      only: the clamp's slope is left to the data */
@@ -376,10 +379,13 @@ KIT.style({ frame: "#4f4c46", frameW: 2.4, tick: "#3a3a3c", ts: 19, ls: 22 });
   function measure() {                                                  /* the gauge readings: exact plus a small error */
     if (MODE === "ei") { const s0 = seed; seed = 1234; WG = XG.map(() => exact(0) + 0); WG = XG.map((x) => exact(x) + S.noise * gauss()); seed = s0; }
     else if (MODE === "gauges") WG = XG.map((x, j) => REAL(x) + NOPEN[j % NOPEN.length]);
-    else WG = XG.map((x, j) => exact(x) + NOISE0[j % NOISE0.length]);
+    else WG = XG.map((x, j) => exact(x) + S.mm * NOISE0[j % NOISE0.length]);   /* review 18: the noise in mm, chosen */
   }
+  /* review 18: in the loss mode the students choose how many measurements (spread from the clamp, every 0.08 m; dragged
+     anywhere along the strip) and their noise */
+  function gaugesLoss() { const old = XG; XG = []; for (let j = 0; j < S.nd; j++) XG.push(j < old.length ? old[j] : Math.min(1, 0.08 * (j + 1))); }
   function init() {
-    if (MODE === "ei") gaugesEI(); measure();
+    if (MODE === "ei") gaugesEI(); if (MODE === "loss") gaugesLoss(); measure();
     P = new Float64Array(3 * S.H + 2);
     for (let j = 0; j < S.H; j++) { P[j] = 2.5 * gauss(); P[S.H + j] = 1.5 * gauss(); P[2 * S.H + j] = 0.3 * gauss(); }
     P[3 * S.H + 1] = Math.log(INV ? 1.0 / EI_TRUE : 1);        /* EI / EI_true, as a log */
@@ -502,12 +508,15 @@ KIT.style({ frame: "#4f4c46", frameW: 2.4, tick: "#3a3a3c", ts: 19, ls: 22 });
   const CL = `&ensp;${mi("w")}${mn("(0) = 0,&ensp;")}${mi("w")}′${mn("(0) = 0")}`;
   const FR = `&ensp;${mi("w")}″${mn("(")}${mi("L")}${mn(") = 0,&ensp;")}${mi("w")}‴${mn("(")}${mi("L")}${mn(") = 0")}`;
   if (MODE === "loss") {
-    [["f", "The equation " + EQ, RED], ["clamp", "The clamp " + CL, BLUE], ["free", "The free end " + FR, BLUE], ["data", "Five measurements", PUR]].forEach(([k, lab, c]) => {
+    [["f", "The equation " + EQ, RED], ["clamp", "The clamp " + CL, BLUE], ["free", "The free end " + FR, BLUE], ["data", "The measurements", PUR]].forEach(([k, lab, c]) => {
       const e = row(`<button class="term">${lab}</button>`, 42); const b = e.querySelector("button"); b.style.borderColor = c; b.style.color = c;
       b.onclick = () => { S.terms[k] = !S.terms[k]; past = []; stop(); init(); mark(); draw(); }; termBtns[k] = b; });
     y += 4;
     slider("nc", "Points", 2, 60, 1, S.NC, (v) => String(v), (v) => { S.NC = v; stop(); init(); draw(); });
-    slider("lam", "Weight of the boundary conditions", -4, 3, 1, 0, (v) => (v === 0 ? "1" : "10" + sup(v)), (v) => { S.lamExp = v; draw(); });
+    slider("lam", `Weight ${mi("λ")}<sub style="font-family:KaTeX_Math;font-style:italic">b</sub> of the conditions`, -4, 3, 1, 0, (v) => (v === 0 ? "1" : "10" + sup(v)), (v) => { S.lamExp = v; draw(); });
+    slider("nd", "Measurements", 1, 12, 1, S.nd, (v) => String(v), (v) => { S.nd = v; stop(); init(); draw(); });
+    slider("mm", "Noise", 0, 5, 0.5, S.mm, (v) => v + " mm", (v) => { S.mm = v; stop(); init(); draw(); });
+    KIT.el("div", 96, 492, `<span class="muted">Drag a measurement along the strip</span>`, { width: "400px" });
   }
   if (MODE === "ei") {
     slider("ng", "Measurements", 2, 20, 1, S.ng, (v) => String(v), (v) => { S.ng = v; stop(); init(); draw(); });
@@ -561,12 +570,13 @@ KIT.style({ frame: "#4f4c46", frameW: 2.4, tick: "#3a3a3c", ts: 19, ls: 22 });
   const app = document.getElementById("app");
   let drag = -1;
   const at = (e) => { const r = app.getBoundingClientRect(), s = r.width / 1200; return [(e.clientX - r.left) / s, (e.clientY - r.top) / s]; };
-  app.addEventListener("pointerdown", (e) => { if (MODE !== "gauges") return; const p = at(e), [bx, by, bw, bh] = BOX;
-    const Y = (v) => by + bh - (v + 8) / 80 * bh;
+  app.addEventListener("pointerdown", (e) => { if (MODE !== "gauges" && !(MODE === "loss" && S.terms.data)) return; const p = at(e), [bx, by, bw, bh] = BOX;
+    const yr = MODE === "loss" ? [-30, 90] : [-8, 100], Y = (v) => by + bh - (v - yr[0]) / (yr[1] - yr[0]) * bh;
     XG.forEach((x, i) => { if (Math.hypot(p[0] - (bx + x * bw), p[1] - Y(TIP * WG[i])) < 22) drag = i; });
     if (drag >= 0) { app.setPointerCapture(e.pointerId); stop(); } });
   app.addEventListener("pointermove", (e) => { if (drag < 0) return; const p = at(e), [bx, , bw] = BOX;
     XG[drag] = Math.max(0.03, Math.min(1, (p[0] - bx) / bw)); measure(); past = []; tips = []; init(); draw(); });
+  app.addEventListener("pointercancel", () => { drag = -1; });
   app.addEventListener("pointerup", () => { drag = -1; });
   window.addEventListener("message", (e) => { if (e.data === "slide:stop") stop(); });
 
