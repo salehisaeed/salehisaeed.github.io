@@ -434,13 +434,14 @@ KIT.style({ frame: "#4f4c46", frameW: 2.4, tick: "#3a3a3c", ts: 19, ls: 22 });
   const g = KIT.canvas(0, 0, AW, PH ? 360 : 600);
   const BETA = 20, TW = 2 * Math.PI, H = 20, NSTEPS = 3000, BATCH = 192, PEN = 1, MAXP = 40;
   const truth = (x, t) => Math.sin(x - BETA * t);
-  const hash = (s) => { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; };
 
   /* ---- the network: sizes 2, H, H, H, 1; inputs scaled to [-1, 1] ---- */
   const SZ = [2, H, H, H, 1], NL = SZ.length - 1;
   const VX = BETA, VT = 1;                                    /* d/dt + beta d/dx; the inputs as they are, as in the paper */
-  let W, B, mW, vW, mB, vB, gW, gB, t = 0, steps = 0, seedNo = 0, running = false, lossNow = NaN, terms = [NaN, NaN, NaN], runText = "";
+  let prng;
+  let W, B, mW, vW, mB, vB, gW, gB, t = 0, steps = 0, seedNo = 0 /* one fixed start for everyone: same points, same score (9 Dec) */, running = false, lossNow = NaN, terms = [NaN, NaN, NaN], runText = "";
   function init() {
+    prng = KIT.rng(7 + seedNo);                 /* the training points too: every run the same */
     const r = KIT.rng(1000 + 7919 * seedNo); W = []; B = []; mW = []; vW = []; mB = []; vB = []; gW = []; gB = [];
     for (let l = 0; l < NL; l++) {
       const n = SZ[l], m = SZ[l + 1], s = 1 / Math.sqrt(n);         /* PyTorch's default: uniform in +- 1 / sqrt(fan in) */
@@ -484,7 +485,7 @@ KIT.style({ frame: "#4f4c46", frameW: 2.4, tick: "#3a3a3c", ts: 19, ls: 22 });
   const S = { wf: 0, w0: 0, wd: 0 };                            /* log10 of the weights */
   const X0 = Array.from({ length: 48 }, (_, i) => TW * i / 48), TB = Array.from({ length: 24 }, (_, i) => i / 23);
   let PTS = [], hist = [];
-  let prng = KIT.rng(7);
+
   function step() {
     for (let l = 0; l < NL; l++) { gW[l].fill(0); gB[l].fill(0); }
     const wf = Math.pow(10, S.wf), w0 = Math.pow(10, S.w0), wd = Math.pow(10, S.wd); let Lf = 0, L0 = 0, Lb = 0, Ld = 0;
@@ -563,7 +564,7 @@ KIT.style({ frame: "#4f4c46", frameW: 2.4, tick: "#3a3a3c", ts: 19, ls: 22 });
   slider("wf", 0, "The equation"); slider("w0", 1, PH ? "Start and ends" : "The start and the ends"); slider("wd", 2, "The measurements"); if (PH) y += 8;
   y += 6; const br = row("", 52);
   const goBtn = document.createElement("button"); goBtn.className = "go"; goBtn.textContent = "Train"; goBtn.onclick = toggle; br.appendChild(goBtn);
-  const nb = document.createElement("button"); nb.textContent = "New start"; nb.style.marginLeft = "10px"; nb.onclick = () => { stop(); seedNo++; init(); draw(); }; br.appendChild(nb);
+  const nb = document.createElement("button"); nb.textContent = "New start"; nb.style.marginLeft = "10px"; nb.onclick = () => { stop(); init(); draw(); }; br.appendChild(nb);
   const cb = document.createElement("button"); cb.textContent = "Clear"; cb.style.marginLeft = "10px"; cb.onclick = () => { if (finalDone) return; PTS = []; stop(); init(); draw(); }; br.appendChild(cb);
   const fr = row("", 52); const finBtn = document.createElement("button"); finBtn.textContent = "Final answer"; finBtn.style.borderColor = "#9c6a12"; finBtn.style.color = "#9c6a12"; finBtn.style.fontWeight = "700";
   finBtn.onclick = finalAnswer; fr.appendChild(finBtn);
@@ -587,7 +588,7 @@ KIT.style({ frame: "#4f4c46", frameW: 2.4, tick: "#3a3a3c", ts: 19, ls: 22 });
   function toggle() {
     if (running) { stop(); return; }
     if (finalDone) return;
-    if (steps >= NSTEPS) { seedNo++; init(); }
+    if (steps >= NSTEPS) init();
     running = true; goBtn.textContent = "Pause"; requestAnimationFrame(loop);
   }
   function runDone() {                                          /* a run trained to the end: its error and the score it would get */
@@ -622,7 +623,7 @@ KIT.style({ frame: "#4f4c46", frameW: 2.4, tick: "#3a3a3c", ts: 19, ls: 22 });
   const FRAMED = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
   if (window.Contest && !FRAMED) {
     Contest.init({ name: "L10 pipe wave", seconds: 420, unit: " points", veil: true, hint: PH ? "Your final answer goes to the board" : "Your final answer's score shows here and goes to the board", sent: "On the board. That was your one final answer",
-      onStart: () => { PTS = []; stop(); seedNo = hash(localStorage.getItem("tmmv64-liuid") || "x") % 1000; init(); draw(); } });
+      onStart: () => { PTS = []; stop(); init(); draw(); } });
     /* the page fits into the space above the contest bar, whatever height the bar gets on a phone */
     const ct = document.getElementById("ct");
     if (PH) document.head.appendChild(Object.assign(document.createElement("style"), { textContent:   /* a slimmer contest box on phones: more room for the page */
@@ -633,7 +634,7 @@ KIT.style({ frame: "#4f4c46", frameW: 2.4, tick: "#3a3a3c", ts: 19, ls: 22 });
     try { if (localStorage.getItem("tmmv64-l10-wave")) { finalDone = true; finalText = `<span class="muted">Your final answer is already on the board</span>`; } } catch (e) { /* private */ }
   }
   /* checks from the console or the build: train a setting to the end, return the error and the score */
-  window.waveRun = (pts, wf, w0, wd, sd) => { PTS = pts.map((p) => p.slice()); S.wf = wf; S.w0 = w0; S.wd = wd; seedNo = sd || 0; init(); prng = KIT.rng(7 + seedNo);
+  window.waveRun = (pts, wf, w0, wd, sd) => { PTS = pts.map((p) => p.slice()); S.wf = wf; S.w0 = w0; S.wd = wd; seedNo = sd || 0; init();
     while (steps < NSTEPS) step(); const err = error(); return { err, score: Math.max(0, Math.round(100 - err - PEN * PTS.length)), loss: lossNow }; };
   window.waveField = () => { const F = []; for (let j = 0; j < 64; j++) { const r = []; for (let i = 0; i < 128; i++) r.push(fwd(TW * i / 127, j / 63, false)); F.push(r); } return F; };   /* for checks/pipe_wave.py */
   window.renderAt = () => { PTS = [[1, 0.3], [3, 0.5], [5, 0.8], [2, 0.9], [4.5, 0.2], [0.5, 0.6]].map(([x, tt]) => [Math.round(x / TW * 35) / 35 * TW, Math.round(tt * 35) / 35]); init(); while (steps < NSTEPS) step(); runDone(); };
