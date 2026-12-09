@@ -429,7 +429,7 @@ KIT.style({ frame: "#4f4c46", frameW: 2.4, tick: "#3a3a3c", ts: 19, ls: 22 });
   if (PH) document.documentElement.classList.add("phone");
   /* phones held sideways: room at the bottom for the contest bar, a slim strip there (contest.js) */
   const LS = !PH && (() => { try { return window.self === window.top; } catch (e) { return false; } })() && innerHeight < 520;
-  const AW = PH ? 480 : 1200, AH = PH ? 1130 : LS ? 680 : 600;     /* review 18: the phone layout narrower and shorter, shown larger */
+  const AW = PH ? 480 : 1200, AH = PH ? 1040 : LS ? 680 : 600;     /* review 18: the phone layout narrower and shorter, shown larger */
   KIT.app(AW, AH);
   const g = KIT.canvas(0, 0, AW, PH ? 360 : 600);
   const BETA = 20, TW = 2 * Math.PI, H = 20, NSTEPS = 3000, BATCH = 192, PEN = 1, MAXP = 40;
